@@ -1,0 +1,43 @@
+# =============================================================
+# Async Standup Agent — .gitignore
+# =============================================================
+
+# Environment variables (NEVER commit real API keys)
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+env/
+.venv/
+ENV/
+
+# Uploaded audio files (user recordings, not code)
+uploads/
+
+# Generated daily data (runtime output, not code)
+data/
+
+# Whisper model cache (downloaded automatically, no need to track)
+*.pt
+
+# VS Code / IDE settings
+.vscode/
+.idea/
+*.code-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Scratch/utility files
+fix_model_names.py

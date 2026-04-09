@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Async Standup Agent — Daily Voice Check-In</title>
+  <meta name="description" content="Submit your daily standup update via voice note. AI transcribes, extracts, and synthesizes your team's digest automatically." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Animated background orbs -->
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <div class="app-wrapper">
+    <!-- ── Header ── -->
+    <header class="header">
+      <div class="logo">
+        <span class="logo-icon">🤖</span>
+        <div>
+          <h1 class="logo-title">Async Standup</h1>
+          <p class="logo-sub">AI-Powered Team Updates</p>
+        </div>
+      </div>
+      <nav class="nav-tabs">
+        <button class="tab-btn active" id="tab-submit" onclick="showTab('submit')">🎤 Submit</button>
+        <button class="tab-btn" id="tab-status" onclick="showTab('status')">📊 Status</button>
+        <button class="tab-btn" id="tab-digest" onclick="showTab('digest')">📋 Digest</button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+
+      <!-- ══════════════════════════════════════ -->
+      <!-- TAB: SUBMIT                           -->
+      <!-- ══════════════════════════════════════ -->
+      <section id="tab-submit-panel" class="tab-panel active">
+        <div class="panel-card glass-card">
+          <div class="card-header">
+            <h2>Record Your Standup</h2>
+            <p class="card-subtitle">Speak for 30–90 seconds. Cover what you did, what you'll do, and any blockers.</p>
+          </div>
+
+          <!-- Name Input -->
+          <div class="form-group">
+            <label for="member-name">Your Name</label>
+            <input type="text" id="member-name" placeholder="e.g. Hamza Farooqi" autocomplete="name" />
+          </div>
+
+          <!-- Audio Recorder -->
+          <div class="recorder-section">
+            <div class="waveform-container" id="waveform-container">
+              <div class="wave-bars" id="wave-bars">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="recording-time" id="recording-time">00:00</div>
+            </div>
+
+            <div class="recorder-controls">
+              <button class="btn-record" id="btn-record" onclick="toggleRecording()">
+                <span class="record-icon" id="record-icon">🎤</span>
+                <span id="record-label">Start Recording</span>
+              </button>
+            </div>
+
+            <!-- Audio Playback -->
+            <div class="playback-section" id="playback-section" style="display:none;">
+              <audio id="audio-playback" controls></audio>
+              <div class="playback-actions">
+                <button class="btn-secondary" onclick="discardRecording()">🗑️ Discard</button>
+                <button class="btn-primary" onclick="submitRecording()" id="btn-submit">
+                  <span id="submit-spinner" style="display:none;">⏳</span>
+                  🚀 Submit Update
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Prompt Helper -->
+          <div class="prompt-helper">
+            <h3>💡 What to say:</h3>
+            <div class="prompt-chips">
+              <div class="chip chip-green">✅ What did you complete?</div>
+              <div class="chip chip-blue">🚀 What will you work on today?</div>
+              <div class="chip chip-red">🚨 Any blockers or dependencies?</div>
+            </div>
+          </div>
+
+          <!-- Status Message -->
+          <div id="submit-status" class="status-message" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════ -->
+      <!-- TAB: STATUS                           -->
+      <!-- ══════════════════════════════════════ -->
+      <section id="tab-status-panel" class="tab-panel">
+        <div class="panel-card glass-card">
+          <div class="card-header">
+            <h2>Today's Submissions</h2>
+            <button class="btn-icon" onclick="loadStatus()" title="Refresh">🔄</button>
+          </div>
+
+          <div id="status-loading" class="loading-indicator">
+            <div class="spinner"></div>
+            Loading...
+          </div>
+
+          <div id="status-content" style="display:none;">
+            <div class="status-summary" id="status-summary"></div>
+            <div class="member-grid" id="member-grid"></div>
+          </div>
+
+          <div class="trigger-section">
+            <h3>⚡ Manual Trigger</h3>
+            <p>Generate the digest now (for testing — normally runs at cutoff time).</p>
+            <button class="btn-primary" onclick="triggerDigest()" id="btn-trigger">
+              Generate Digest Now
+            </button>
+            <div id="trigger-status" class="status-message" style="display:none;margin-top:12px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════ -->
+      <!-- TAB: DIGEST                           -->
+      <!-- ══════════════════════════════════════ -->
+      <section id="tab-digest-panel" class="tab-panel">
+        <div class="panel-card glass-card">
+          <div class="card-header">
+            <h2>Team Digest</h2>
+            <button class="btn-icon" onclick="loadDigest()" title="Refresh">🔄</button>
+          </div>
+
+          <div id="digest-loading" class="loading-indicator">
+            <div class="spinner"></div>
+            Loading...
+          </div>
+
+          <div id="digest-content" style="display:none;">
+            <!-- Digest meta -->
+            <div class="digest-meta" id="digest-meta"></div>
+
+            <!-- Blockers section -->
+            <div class="blocker-alerts" id="blocker-alerts"></div>
+
+            <!-- Clusters section -->
+            <div class="cluster-grid" id="cluster-grid"></div>
+
+            <!-- Full markdown digest -->
+            <div class="digest-markdown" id="digest-markdown"></div>
+
+            <!-- Delivery status -->
+            <div class="delivery-status" id="delivery-status"></div>
+          </div>
+
+          <div id="digest-empty" style="display:none;" class="empty-state">
+            <div class="empty-icon">📋</div>
+            <h3>No digest yet</h3>
+            <p>Submit updates and trigger the pipeline to generate today's digest.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Pipeline stages indicator -->
+    <footer class="pipeline-footer">
+      <div class="pipeline-stages">
+        <div class="stage">🎤 Voice</div>
+        <div class="stage-arrow">→</div>
+        <div class="stage">📝 Transcribe</div>
+        <div class="stage-arrow">→</div>
+        <div class="stage">🔍 Extract</div>
+        <div class="stage-arrow">→</div>
+        <div class="stage">🚨 Blockers</div>
+        <div class="stage-arrow">→</div>
+        <div class="stage">🧠 Cluster</div>
+        <div class="stage-arrow">→</div>
+        <div class="stage">📋 Digest</div>
+        <div class="stage-arrow">→</div>
+        <div class="stage">📬 Deliver</div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
