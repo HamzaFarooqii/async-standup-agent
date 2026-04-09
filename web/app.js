@@ -321,8 +321,8 @@ async function loadDigest() {
       clusterEl.innerHTML = "";
     }
 
-    // Markdown digest
-    document.getElementById("digest-markdown").textContent = data.markdown_digest;
+    // Markdown digest — render as real HTML (not raw markdown text)
+    document.getElementById("digest-markdown").innerHTML = renderMarkdown(data.markdown_digest);
 
     content.style.display = "flex";
     content.style.flexDirection = "column";
@@ -347,6 +347,57 @@ function escapeHtml(text) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+/**
+ * Converts a simple Markdown string into HTML.
+ * Handles: ## headings, **bold**, * bullet lists, blank lines as paragraphs.
+ */
+function renderMarkdown(md) {
+  if (!md) return "";
+  const lines = md.split("\n");
+  let html = "";
+  let inList = false;
+
+  for (let line of lines) {
+    // Heading level 2
+    if (line.startsWith("## ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      const text = line.slice(3).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      html += `<h2>${text}</h2>`;
+    }
+    // Heading level 3
+    else if (line.startsWith("### ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      const text = line.slice(4).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      html += `<h3>${text}</h3>`;
+    }
+    // Bullet list item
+    else if (line.startsWith("* ") || line.startsWith("- ")) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      const text = line.slice(2).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      html += `<li>${text}</li>`;
+    }
+    // Bold standalone lines (like **Theme Name**)
+    else if (line.trim().startsWith("**") && line.trim().endsWith("**")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      const text = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      html += `<p>${text}</p>`;
+    }
+    // Empty line — paragraph break
+    else if (line.trim() === "") {
+      if (inList) { html += "</ul>"; inList = false; }
+    }
+    // Normal paragraph
+    else {
+      if (inList) { html += "</ul>"; inList = false; }
+      const text = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      html += `<p>${text}</p>`;
+    }
+  }
+
+  if (inList) html += "</ul>";
+  return html;
 }
 
 // Auto-load status on page load
