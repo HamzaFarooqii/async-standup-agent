@@ -3,192 +3,243 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Async Standup Agent — Daily Voice Check-In</title>
-  <meta name="description" content="Submit your daily standup update via voice note. AI transcribes, extracts, and synthesizes your team's digest automatically." />
+  <title>Standup — Async Team Updates</title>
+  <meta name="description" content="AI-powered async standup agent. Record a voice note, get a structured team digest." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Animated background orbs -->
-  <div class="bg-orb orb-1"></div>
-  <div class="bg-orb orb-2"></div>
-  <div class="bg-orb orb-3"></div>
 
-  <div class="app-wrapper">
-    <!-- ── Header ── -->
-    <header class="header">
-      <div class="logo">
-        <span class="logo-icon">🤖</span>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">S</div>
+      <span class="logo-text">Standup</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-item active" onclick="showTab('submit')" id="nav-submit">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Record
+      </button>
+      <button class="nav-item" onclick="showTab('status')" id="nav-status">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+        Team
+      </button>
+      <button class="nav-item" onclick="showTab('digest')" id="nav-digest">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        Digest
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="pipeline-info">
+        <span class="pipeline-dot"></span>
+        AI Pipeline Active
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main">
+
+    <!-- ── SUBMIT TAB ── -->
+    <section class="tab-panel active" id="tab-submit-panel">
+      <div class="page-header">
         <div>
-          <h1 class="logo-title">Async Standup</h1>
-          <p class="logo-sub">AI-Powered Team Updates</p>
+          <h1 class="page-title">Record your standup</h1>
+          <p class="page-subtitle">Speak for 30–90 seconds. Cover yesterday, today, and any blockers.</p>
         </div>
       </div>
-      <nav class="nav-tabs">
-        <button class="tab-btn active" id="tab-submit" onclick="showTab('submit')">🎤 Submit</button>
-        <button class="tab-btn" id="tab-status" onclick="showTab('status')">📊 Status</button>
-        <button class="tab-btn" id="tab-digest" onclick="showTab('digest')">📋 Digest</button>
-      </nav>
-    </header>
 
-    <main class="main-content">
-
-      <!-- ══════════════════════════════════════ -->
-      <!-- TAB: SUBMIT                           -->
-      <!-- ══════════════════════════════════════ -->
-      <section id="tab-submit-panel" class="tab-panel active">
-        <div class="panel-card glass-card">
-          <div class="card-header">
-            <h2>Record Your Standup</h2>
-            <p class="card-subtitle">Speak for 30–90 seconds. Cover what you did, what you'll do, and any blockers.</p>
+      <div class="content-grid">
+        <!-- Recorder card -->
+        <div class="card recorder-card">
+          <div class="field-group">
+            <label class="field-label" for="member-name">Your name</label>
+            <input
+              id="member-name"
+              type="text"
+              class="field-input"
+              placeholder="e.g. Alex Johnson"
+              autocomplete="off"
+            />
           </div>
 
-          <!-- Name Input -->
-          <div class="form-group">
-            <label for="member-name">Your Name</label>
-            <input type="text" id="member-name" placeholder="e.g. Hamza Farooqi" autocomplete="name" />
-          </div>
+          <!-- Recording area -->
+          <div class="recorder-area" id="recorder-area">
+            <div class="rec-idle" id="rec-idle">
+              <div class="rec-icon-wrap">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              </div>
+              <p class="rec-hint">Click to start recording</p>
+            </div>
 
-          <!-- Audio Recorder -->
-          <div class="recorder-section">
-            <div class="waveform-container" id="waveform-container">
-              <div class="wave-bars" id="wave-bars">
+            <div class="rec-active" id="rec-active" style="display:none">
+              <div class="waveform" id="waveform">
                 <span></span><span></span><span></span><span></span><span></span>
                 <span></span><span></span><span></span><span></span><span></span>
                 <span></span><span></span><span></span><span></span><span></span>
               </div>
-              <div class="recording-time" id="recording-time">00:00</div>
-            </div>
-
-            <div class="recorder-controls">
-              <button class="btn-record" id="btn-record" onclick="toggleRecording()">
-                <span class="record-icon" id="record-icon">🎤</span>
-                <span id="record-label">Start Recording</span>
-              </button>
-            </div>
-
-            <!-- Audio Playback -->
-            <div class="playback-section" id="playback-section" style="display:none;">
-              <audio id="audio-playback" controls></audio>
-              <div class="playback-actions">
-                <button class="btn-secondary" onclick="discardRecording()">🗑️ Discard</button>
-                <button class="btn-primary" onclick="submitRecording()" id="btn-submit">
-                  <span id="submit-spinner" style="display:none;">⏳</span>
-                  🚀 Submit Update
-                </button>
-              </div>
+              <div class="rec-timer" id="recording-time">00:00</div>
+              <div class="rec-label">Recording...</div>
             </div>
           </div>
 
-          <!-- Prompt Helper -->
-          <div class="prompt-helper">
-            <h3>💡 What to say:</h3>
-            <div class="prompt-chips">
-              <div class="chip chip-green">✅ What did you complete?</div>
-              <div class="chip chip-blue">🚀 What will you work on today?</div>
-              <div class="chip chip-red">🚨 Any blockers or dependencies?</div>
-            </div>
-          </div>
-
-          <!-- Status Message -->
-          <div id="submit-status" class="status-message" style="display:none;"></div>
-        </div>
-      </section>
-
-      <!-- ══════════════════════════════════════ -->
-      <!-- TAB: STATUS                           -->
-      <!-- ══════════════════════════════════════ -->
-      <section id="tab-status-panel" class="tab-panel">
-        <div class="panel-card glass-card">
-          <div class="card-header">
-            <h2>Today's Submissions</h2>
-            <button class="btn-icon" onclick="loadStatus()" title="Refresh">🔄</button>
-          </div>
-
-          <div id="status-loading" class="loading-indicator">
-            <div class="spinner"></div>
-            Loading...
-          </div>
-
-          <div id="status-content" style="display:none;">
-            <div class="status-summary" id="status-summary"></div>
-            <div class="member-grid" id="member-grid"></div>
-          </div>
-
-          <div class="trigger-section">
-            <h3>⚡ Manual Trigger</h3>
-            <p>Generate the digest now (for testing — normally runs at cutoff time).</p>
-            <button class="btn-primary" onclick="triggerDigest()" id="btn-trigger">
-              Generate Digest Now
+          <!-- Controls -->
+          <div class="recorder-controls">
+            <button class="btn-record" id="btn-record" onclick="toggleRecording()">
+              <span id="record-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg>
+              </span>
+              <span id="record-label">Start Recording</span>
             </button>
-            <div id="trigger-status" class="status-message" style="display:none;margin-top:12px;"></div>
+          </div>
+
+          <!-- Playback -->
+          <div id="playback-section" style="display:none" class="playback-area">
+            <div class="playback-header">
+              <span class="playback-title">Preview recording</span>
+              <button class="btn-ghost-sm" onclick="discardRecording()">Discard</button>
+            </div>
+            <audio id="audio-playback" controls class="audio-player"></audio>
+            <button class="btn-primary" id="btn-submit" onclick="submitRecording()">
+              <span id="submit-spinner" style="display:none">
+                <svg class="spin-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" opacity=".3"/><path d="M21 12a9 9 0 00-9-9"/></svg>
+              </span>
+              Submit update
+            </button>
+            <div id="submit-status" style="display:none" class="inline-status"></div>
           </div>
         </div>
-      </section>
 
-      <!-- ══════════════════════════════════════ -->
-      <!-- TAB: DIGEST                           -->
-      <!-- ══════════════════════════════════════ -->
-      <section id="tab-digest-panel" class="tab-panel">
-        <div class="panel-card glass-card">
-          <div class="card-header">
-            <h2>Team Digest</h2>
-            <button class="btn-icon" onclick="loadDigest()" title="Refresh">🔄</button>
+        <!-- Guide card -->
+        <div class="card guide-card">
+          <h3 class="guide-title">What to cover</h3>
+          <div class="guide-items">
+            <div class="guide-item">
+              <div class="guide-num">1</div>
+              <div>
+                <div class="guide-item-title">Yesterday</div>
+                <div class="guide-item-desc">What did you complete or make progress on?</div>
+              </div>
+            </div>
+            <div class="guide-item">
+              <div class="guide-num">2</div>
+              <div>
+                <div class="guide-item-title">Today</div>
+                <div class="guide-item-desc">What's your main focus for today?</div>
+              </div>
+            </div>
+            <div class="guide-item">
+              <div class="guide-num">3</div>
+              <div>
+                <div class="guide-item-title">Blockers</div>
+                <div class="guide-item-desc">Anything slowing you down or waiting on someone?</div>
+              </div>
+            </div>
           </div>
 
-          <div id="digest-loading" class="loading-indicator">
-            <div class="spinner"></div>
-            Loading...
-          </div>
-
-          <div id="digest-content" style="display:none;">
-            <!-- Digest meta -->
-            <div class="digest-meta" id="digest-meta"></div>
-
-            <!-- Blockers section -->
-            <div class="blocker-alerts" id="blocker-alerts"></div>
-
-            <!-- Clusters section -->
-            <div class="cluster-grid" id="cluster-grid"></div>
-
-            <!-- Full markdown digest -->
-            <div class="digest-markdown" id="digest-markdown"></div>
-
-            <!-- Delivery status -->
-            <div class="delivery-status" id="delivery-status"></div>
-          </div>
-
-          <div id="digest-empty" style="display:none;" class="empty-state">
-            <div class="empty-icon">📋</div>
-            <h3>No digest yet</h3>
-            <p>Submit updates and trigger the pipeline to generate today's digest.</p>
+          <div class="pipeline-steps">
+            <div class="pipeline-step-title">How it works</div>
+            <div class="pipeline-step">
+              <div class="step-dot"></div>
+              <span>Whisper transcribes your voice</span>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-dot"></div>
+              <span>Gemini extracts done / today / blockers</span>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-dot"></div>
+              <span>Cross-team blockers are detected</span>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-dot"></div>
+              <span>Digest delivered to Notion &amp; Slack</span>
+            </div>
           </div>
         </div>
-      </section>
-
-    </main>
-
-    <!-- Pipeline stages indicator -->
-    <footer class="pipeline-footer">
-      <div class="pipeline-stages">
-        <div class="stage">🎤 Voice</div>
-        <div class="stage-arrow">→</div>
-        <div class="stage">📝 Transcribe</div>
-        <div class="stage-arrow">→</div>
-        <div class="stage">🔍 Extract</div>
-        <div class="stage-arrow">→</div>
-        <div class="stage">🚨 Blockers</div>
-        <div class="stage-arrow">→</div>
-        <div class="stage">🧠 Cluster</div>
-        <div class="stage-arrow">→</div>
-        <div class="stage">📋 Digest</div>
-        <div class="stage-arrow">→</div>
-        <div class="stage">📬 Deliver</div>
       </div>
-    </footer>
-  </div>
+    </section>
+
+    <!-- ── STATUS TAB ── -->
+    <section class="tab-panel" id="tab-status-panel">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Team updates</h1>
+          <p class="page-subtitle">Everyone who has submitted today.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn-secondary" onclick="loadStatus()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+            Refresh
+          </button>
+          <button class="btn-primary" onclick="triggerDigest()" id="btn-trigger">Generate digest</button>
+        </div>
+      </div>
+
+      <div id="trigger-status" style="display:none" class="alert-bar"></div>
+
+      <div id="status-loading" class="loading-row" style="display:none">
+        <svg class="spin-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" opacity=".3"/><path d="M21 12a9 9 0 00-9-9"/></svg>
+        Loading team updates...
+      </div>
+
+      <div id="status-content">
+        <div id="status-summary" class="status-bar"></div>
+        <div id="member-grid" class="member-list"></div>
+      </div>
+    </section>
+
+    <!-- ── DIGEST TAB ── -->
+    <section class="tab-panel" id="tab-digest-panel">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Team digest</h1>
+          <p class="page-subtitle">AI-generated summary for today.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn-secondary" onclick="loadDigest()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <div id="digest-loading" class="loading-row" style="display:none">
+        <svg class="spin-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" opacity=".3"/><path d="M21 12a9 9 0 00-9-9"/></svg>
+        Loading digest...
+      </div>
+
+      <div id="digest-empty" style="display:none" class="empty-state">
+        <div class="empty-icon">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <p class="empty-title">No digest yet</p>
+        <p class="empty-desc">Submit team updates and click "Generate digest" on the Team tab.</p>
+      </div>
+
+      <div id="digest-content" style="display:none">
+        <div id="digest-meta" class="digest-meta-row"></div>
+
+        <div class="digest-grid">
+          <div id="blocker-alerts" class="digest-section"></div>
+          <div id="cluster-grid" class="digest-section"></div>
+        </div>
+
+        <div class="card digest-body">
+          <div class="digest-body-header">
+            <span class="section-label">Full digest</span>
+          </div>
+          <div id="digest-markdown" class="digest-text"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
 
   <script src="app.js"></script>
 </body>

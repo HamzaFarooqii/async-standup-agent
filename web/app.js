@@ -1,33 +1,27 @@
 /* ============================================================
-   Async Standup Agent — JavaScript
-   Handles recording, submission, status polling, and digest display
+   Standup Agent — App Logic
    ============================================================ */
 
 const API_BASE = "http://localhost:8000";
 
-// ─────────────────────────────────────────────
-// Tab Navigation
-// ─────────────────────────────────────────────
+// ── Tab Navigation ──────────────────────────────────────────
 
-function showTab(tabName) {
+function showTab(name) {
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-  document.getElementById(`tab-${tabName}-panel`).classList.add("active");
-  document.getElementById(`tab-${tabName}`).classList.add("active");
-
-  if (tabName === "status") loadStatus();
-  if (tabName === "digest") loadDigest();
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+  document.getElementById(`tab-${name}-panel`).classList.add("active");
+  document.getElementById(`nav-${name}`).classList.add("active");
+  if (name === "status") loadStatus();
+  if (name === "digest") loadDigest();
 }
 
-// ─────────────────────────────────────────────
-// Voice Recording
-// ─────────────────────────────────────────────
+// ── Recording ───────────────────────────────────────────────
 
 let mediaRecorder = null;
-let audioChunks = [];
-let recordingInterval = null;
-let recordingSeconds = 0;
-let recordedBlob = null;
+let audioChunks   = [];
+let timerInterval = null;
+let elapsedSec    = 0;
+let recordedBlob  = null;
 
 async function toggleRecording() {
   if (mediaRecorder && mediaRecorder.state === "recording") {
@@ -44,10 +38,7 @@ async function startRecording() {
     audioChunks = [];
     recordedBlob = null;
 
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) audioChunks.push(e.data);
-    };
-
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
     mediaRecorder.onstop = () => {
       recordedBlob = new Blob(audioChunks, { type: "audio/webm" });
       const url = URL.createObjectURL(recordedBlob);
@@ -57,249 +48,220 @@ async function startRecording() {
     };
 
     mediaRecorder.start(100);
-    recordingSeconds = 0;
+    elapsedSec = 0;
 
-    // UI update
+    // UI → recording state
+    document.getElementById("rec-idle").style.display = "none";
+    document.getElementById("rec-active").style.display = "flex";
+    document.getElementById("recorder-area").classList.add("recording");
+    document.getElementById("playback-section").style.display = "none";
+    hideStatus();
+
     const btn = document.getElementById("btn-record");
     btn.classList.add("recording");
-    document.getElementById("record-label").textContent = "Stop Recording";
-    document.getElementById("record-icon").textContent = "⏹️";
-    document.getElementById("waveform-container").querySelector(".wave-bars").classList.add("active");
-    document.getElementById("playback-section").style.display = "none";
+    btn.querySelector("#record-label").textContent = "Stop Recording";
 
-    // Timer
-    recordingInterval = setInterval(() => {
-      recordingSeconds++;
-      const m = String(Math.floor(recordingSeconds / 60)).padStart(2, "0");
-      const s = String(recordingSeconds % 60).padStart(2, "0");
+    timerInterval = setInterval(() => {
+      elapsedSec++;
+      const m = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
+      const s = String(elapsedSec % 60).padStart(2, "0");
       document.getElementById("recording-time").textContent = `${m}:${s}`;
-
-      // Auto-stop at 90 seconds
-      if (recordingSeconds >= 90) stopRecording();
+      if (elapsedSec >= 90) stopRecording();
     }, 1000);
 
   } catch (err) {
-    console.error("Microphone error:", err);
-    showSubmitStatus("❌ Microphone access denied. Please allow microphone permissions.", "error");
+    showStatus("Microphone access denied. Please allow permissions in your browser.", "error");
   }
 }
 
 function stopRecording() {
-  if (mediaRecorder && mediaRecorder.state === "recording") {
-    mediaRecorder.stop();
-  }
-  clearInterval(recordingInterval);
+  if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop();
+  clearInterval(timerInterval);
+
+  document.getElementById("rec-idle").style.display = "flex";
+  document.getElementById("rec-active").style.display = "none";
+  document.getElementById("recorder-area").classList.remove("recording");
 
   const btn = document.getElementById("btn-record");
   btn.classList.remove("recording");
-  document.getElementById("record-label").textContent = "Record Again";
-  document.getElementById("record-icon").textContent = "🎤";
-  document.getElementById("waveform-container").querySelector(".wave-bars").classList.remove("active");
+  btn.querySelector("#record-label").textContent = "Record Again";
 }
 
 function discardRecording() {
   recordedBlob = null;
-  audioChunks = [];
+  audioChunks  = [];
   document.getElementById("playback-section").style.display = "none";
   document.getElementById("audio-playback").src = "";
-  document.getElementById("record-label").textContent = "Start Recording";
-  document.getElementById("record-icon").textContent = "🎤";
+  document.getElementById("btn-record").querySelector("#record-label").textContent = "Start Recording";
   document.getElementById("recording-time").textContent = "00:00";
-  hideSubmitStatus();
+  hideStatus();
 }
 
-// ─────────────────────────────────────────────
-// Submit Recording
-// ─────────────────────────────────────────────
+// ── Submit ──────────────────────────────────────────────────
 
 async function submitRecording() {
   const name = document.getElementById("member-name").value.trim();
-  if (!name) {
-    showSubmitStatus("❌ Please enter your name before submitting.", "error");
-    return;
-  }
-  if (!recordedBlob) {
-    showSubmitStatus("❌ Please record your standup first.", "error");
-    return;
-  }
+  if (!name)         return showStatus("Please enter your name.", "error");
+  if (!recordedBlob) return showStatus("Please record your voice note first.", "error");
 
   const btn = document.getElementById("btn-submit");
   btn.disabled = true;
-  document.getElementById("submit-spinner").style.display = "inline";
-  showSubmitStatus("⏳ Uploading your audio...", "info");
+  document.getElementById("submit-spinner").style.display = "inline-flex";
+  showStatus("Uploading...", "info");
 
   try {
-    const formData = new FormData();
-    formData.append("audio", recordedBlob, "standup.webm");
-    formData.append("member_name", name);
-    formData.append("member_id", `web_${name.toLowerCase().replace(/\s+/g, "_")}`);
+    const form = new FormData();
+    form.append("audio", recordedBlob, "standup.webm");
+    form.append("member_name", name);
+    form.append("member_id", `web_${name.toLowerCase().replace(/\s+/g, "_")}`);
 
-    const response = await fetch(`${API_BASE}/submit`, {
-      method: "POST",
-      body: formData,
-    });
+    const res  = await fetch(`${API_BASE}/submit`, { method: "POST", body: form });
+    const data = await res.json();
 
-    const result = await response.json();
-
-    if (result.success) {
-      showSubmitStatus(
-        `✅ Update received! Your standup is being transcribed and extracted in the background. The team digest will be generated at cutoff time. 🚀`,
-        "success"
-      );
+    if (data.success) {
+      showStatus("Submitted! Whisper is transcribing your audio in the background.", "success");
       discardRecording();
     } else {
-      showSubmitStatus(`❌ ${result.message || "Submission failed."}`, "error");
+      showStatus(data.message || "Submission failed.", "error");
     }
-  } catch (err) {
-    console.error("Submit error:", err);
-    showSubmitStatus("❌ Could not connect to server. Make sure the backend is running.", "error");
+  } catch {
+    showStatus("Could not reach server. Is uvicorn running?", "error");
   } finally {
     btn.disabled = false;
     document.getElementById("submit-spinner").style.display = "none";
   }
 }
 
-function showSubmitStatus(msg, type) {
+function showStatus(msg, type) {
   const el = document.getElementById("submit-status");
   el.textContent = msg;
-  el.className = `status-message ${type}`;
+  el.className = `inline-status ${type}`;
   el.style.display = "block";
 }
-function hideSubmitStatus() {
+
+function hideStatus() {
   document.getElementById("submit-status").style.display = "none";
 }
 
-// ─────────────────────────────────────────────
-// Status Tab
-// ─────────────────────────────────────────────
+// ── Status Tab ──────────────────────────────────────────────
 
 async function loadStatus() {
-  const loading = document.getElementById("status-loading");
-  const content = document.getElementById("status-content");
-  loading.style.display = "flex";
-  content.style.display = "none";
+  document.getElementById("status-loading").style.display = "flex";
+  document.getElementById("status-content").style.display = "none";
 
   try {
-    const resp = await fetch(`${API_BASE}/status`);
-    const data = await resp.json();
+    const res  = await fetch(`${API_BASE}/status`);
+    const data = await res.json();
 
     document.getElementById("status-summary").innerHTML = `
       <span class="status-count">${data.total}</span>
-      <span>member${data.total !== 1 ? "s" : ""} checked in today (${data.date})</span>
+      <span>member${data.total !== 1 ? "s" : ""} checked in — ${data.date}</span>
     `;
 
     const grid = document.getElementById("member-grid");
     if (data.updates && data.updates.length > 0) {
-      grid.innerHTML = data.updates.map(u => `
-        <div class="member-card">
-          <div class="member-card-name">
-            <span>${u.has_transcript ? "✅" : "⏳"}</span>
-            ${escapeHtml(u.member_name)}
+      grid.innerHTML = data.updates.map(u => {
+        const initials = u.member_name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
+        const ready    = u.has_transcript;
+        return `
+          <div class="member-card">
+            <div class="member-card-header">
+              <div class="member-avatar">${initials}</div>
+              <span class="member-name">${esc(u.member_name)}</span>
+              <span class="member-badge ${ready ? "done" : "pending"}">${ready ? "Ready" : "Processing"}</span>
+            </div>
+            <div class="member-fields">
+              <div class="member-field">
+                <label>Done</label>
+                <p>${esc(u.done || (ready ? "—" : "Transcribing..."))}</p>
+              </div>
+              <div class="member-field">
+                <label>Today</label>
+                <p>${esc(u.today || (ready ? "—" : "Extracting..."))}</p>
+              </div>
+              <div class="member-field">
+                <label>Blockers</label>
+                <p>${esc(u.blockers || "None")}</p>
+              </div>
+            </div>
           </div>
-          <div class="member-card-field"><strong>Done:</strong> ${escapeHtml(u.done || "Processing...")}</div>
-          <div class="member-card-field"><strong>Today:</strong> ${escapeHtml(u.today || "Processing...")}</div>
-          <div class="member-card-field"><strong>Blockers:</strong> ${escapeHtml(u.blockers || "None")}</div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     } else {
-      grid.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">No submissions yet today.</p>`;
+      grid.innerHTML = `<p style="color:var(--text-3);font-size:13px;padding:12px 0;">No submissions yet today.</p>`;
     }
 
-    content.style.display = "flex";
-    content.style.flexDirection = "column";
-    content.style.gap = "16px";
-  } catch (err) {
-    console.error("Status error:", err);
-  } finally {
-    loading.style.display = "none";
-    content.style.display = "flex";
+    document.getElementById("status-loading").style.display = "none";
+    document.getElementById("status-content").style.display = "block";
+  } catch {
+    document.getElementById("status-loading").style.display = "none";
+    document.getElementById("status-content").style.display = "block";
   }
 }
 
-// ─────────────────────────────────────────────
-// Trigger Digest
-// ─────────────────────────────────────────────
+// ── Trigger Digest ──────────────────────────────────────────
 
 async function triggerDigest() {
   const btn = document.getElementById("btn-trigger");
-  const statusEl = document.getElementById("trigger-status");
-
+  const bar = document.getElementById("trigger-status");
   btn.disabled = true;
-  btn.textContent = "⏳ Triggering...";
-  statusEl.style.display = "none";
+  btn.textContent = "Generating...";
+  bar.style.display = "none";
 
   try {
-    const resp = await fetch(`${API_BASE}/digest/trigger`, { method: "POST" });
-    const data = await resp.json();
-
-    statusEl.className = "status-message info";
-    statusEl.textContent = `${data.message} Switch to the Digest tab after ~30 seconds.`;
-    statusEl.style.display = "block";
-  } catch (err) {
-    statusEl.className = "status-message error";
-    statusEl.textContent = "❌ Could not trigger pipeline. Is the backend running?";
-    statusEl.style.display = "block";
+    const res  = await fetch(`${API_BASE}/digest/trigger`, { method: "POST" });
+    const data = await res.json();
+    bar.textContent = data.message + " Switch to the Digest tab in about 30 seconds.";
+    bar.className = "alert-bar";
+    bar.style.display = "block";
+  } catch {
+    bar.textContent = "Could not trigger pipeline. Is the server running?";
+    bar.className = "alert-bar";
+    bar.style.cssText += "background:var(--red-dim);color:var(--red);border-color:rgba(248,113,113,0.25);display:block;";
   } finally {
     btn.disabled = false;
-    btn.textContent = "Generate Digest Now";
+    btn.textContent = "Generate digest";
   }
 }
 
-// ─────────────────────────────────────────────
-// Digest Tab
-// ─────────────────────────────────────────────
+// ── Digest Tab ──────────────────────────────────────────────
 
 async function loadDigest() {
-  const loading = document.getElementById("digest-loading");
-  const content = document.getElementById("digest-content");
-  const empty = document.getElementById("digest-empty");
-
-  loading.style.display = "flex";
-  content.style.display = "none";
-  empty.style.display = "none";
+  document.getElementById("digest-loading").style.display = "flex";
+  document.getElementById("digest-content").style.display = "none";
+  document.getElementById("digest-empty").style.display = "none";
 
   try {
-    const resp = await fetch(`${API_BASE}/digest/latest`);
+    const res = await fetch(`${API_BASE}/digest/latest`);
 
-    if (resp.status === 404) {
-      empty.style.display = "block";
+    if (res.status === 404) {
+      document.getElementById("digest-empty").style.display = "flex";
       return;
     }
 
-    const data = await resp.json();
+    const data = await res.json();
 
-    // Meta badges
+    // Meta row
     document.getElementById("digest-meta").innerHTML = `
-      <span class="meta-badge date">📅 ${data.date}</span>
-      <span class="meta-badge count">👥 ${data.total_members} members</span>
-      <span class="meta-badge ${data.delivered_to_slack ? 'ok' : 'warn'}">
-        ${data.delivered_to_slack ? '✅ Slack' : '⏳ Slack pending'}
-      </span>
-      <span class="meta-badge ${data.delivered_to_notion ? 'ok' : 'warn'}">
-        ${data.delivered_to_notion ? '✅ Notion' : '⏳ Notion pending'}
-      </span>
+      <span class="meta-chip date">📅 ${data.date}</span>
+      <span class="meta-chip count">👥 ${data.total_members} members</span>
+      <span class="meta-chip ${data.delivered_to_slack ? "ok" : "warn"}">${data.delivered_to_slack ? "✓ Slack" : "Slack pending"}</span>
+      <span class="meta-chip ${data.delivered_to_notion ? "ok" : "warn"}">${data.delivered_to_notion ? "✓ Notion" : "Notion pending"}</span>
     `;
 
-    // Blocker alerts
+    // Blockers
     const blockerEl = document.getElementById("blocker-alerts");
     if (data.blocker_links && data.blocker_links.length > 0) {
-      blockerEl.innerHTML = `<h3 style="color:var(--text-secondary);font-size:0.9rem;font-weight:600;margin-bottom:8px;">🚨 Cross-Team Blockers Detected</h3>` +
+      blockerEl.innerHTML =
+        `<div class="section-label" style="margin-bottom:8px;">Cross-team blockers</div>` +
         data.blocker_links.map(b => `
-          <div class="blocker-card">
-            <div class="blocker-header">
-              ${escapeHtml(b.blocker_owner)} → ${escapeHtml(b.resolver_candidate)}
-              <span style="font-size:0.75rem;margin-left:8px;background:rgba(239,68,68,0.2);padding:2px 8px;border-radius:100px;">
-                ${b.urgency.toUpperCase()}
-              </span>
+          <div class="blocker-item">
+            <div class="blocker-item-header">
+              <span class="blocker-names">${esc(b.blocker_owner)} → ${esc(b.resolver_candidate)}</span>
+              <span class="blocker-urgency">${b.urgency.toUpperCase()}</span>
             </div>
-            <div class="blocker-detail">
-              <strong>Issue:</strong> ${escapeHtml(b.blocker_text)}<br>
-              <strong>Why they can help:</strong> ${escapeHtml(b.resolver_rationale)}
-            </div>
-            <div class="confidence-bar">
-              <div class="confidence-fill" style="width:${Math.round(b.confidence * 100)}%"></div>
-            </div>
-            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">Confidence: ${Math.round(b.confidence * 100)}%</div>
+            <div class="blocker-detail">${esc(b.blocker_text)}<br/><span style="margin-top:3px;display:block;">${esc(b.resolver_rationale)}</span></div>
+            <div class="blocker-confidence"><div class="blocker-confidence-fill" style="width:${Math.round(b.confidence * 100)}%"></div></div>
           </div>
         `).join("");
     } else {
@@ -309,38 +271,68 @@ async function loadDigest() {
     // Clusters
     const clusterEl = document.getElementById("cluster-grid");
     if (data.clusters && data.clusters.length > 0) {
-      clusterEl.innerHTML = `<h3 style="color:var(--text-secondary);font-size:0.9rem;font-weight:600;margin-bottom:8px;">🧠 Work Themes</h3>` +
-        `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;">` +
+      clusterEl.innerHTML =
+        `<div class="section-label" style="margin-bottom:8px;">Work themes</div>` +
+        `<div class="cluster-items">` +
         data.clusters.map(c => `
-          <div class="cluster-card">
-            <div class="cluster-theme">🏷️ ${escapeHtml(c.theme)}</div>
-            <div class="cluster-members">${c.member_names.map(n => escapeHtml(n)).join(", ")}</div>
+          <div class="cluster-item">
+            <div class="cluster-theme-label">${esc(c.theme)}</div>
+            <div class="cluster-member-names">${c.member_names.map(n => esc(n)).join(", ")}</div>
           </div>
-        `).join("") + `</div>`;
+        `).join("") +
+        `</div>`;
     } else {
       clusterEl.innerHTML = "";
     }
 
-    // Markdown digest — render as real HTML (not raw markdown text)
+    // Markdown → HTML
     document.getElementById("digest-markdown").innerHTML = renderMarkdown(data.markdown_digest);
 
-    content.style.display = "flex";
-    content.style.flexDirection = "column";
-    content.style.gap = "20px";
-
+    document.getElementById("digest-content").style.display = "block";
   } catch (err) {
-    console.error("Digest error:", err);
-    empty.style.display = "block";
+    console.error(err);
+    document.getElementById("digest-empty").style.display = "flex";
   } finally {
-    loading.style.display = "none";
+    document.getElementById("digest-loading").style.display = "none";
   }
 }
 
-// ─────────────────────────────────────────────
-// Utilities
-// ─────────────────────────────────────────────
+// ── Markdown Renderer ───────────────────────────────────────
 
-function escapeHtml(text) {
+function renderMarkdown(md) {
+  if (!md) return "";
+  const lines = md.split("\n");
+  let html   = "";
+  let inList = false;
+
+  for (const line of lines) {
+    if (line.startsWith("## ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h2>${bold(line.slice(3))}</h2>`;
+    } else if (line.startsWith("### ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h3>${bold(line.slice(4))}</h3>`;
+    } else if (line.startsWith("* ") || line.startsWith("- ")) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${bold(line.slice(2))}</li>`;
+    } else if (line.trim() === "") {
+      if (inList) { html += "</ul>"; inList = false; }
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<p>${bold(line)}</p>`;
+    }
+  }
+  if (inList) html += "</ul>";
+  return html;
+}
+
+function bold(text) {
+  return text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+}
+
+// ── Utilities ───────────────────────────────────────────────
+
+function esc(text) {
   if (!text) return "—";
   return String(text)
     .replace(/&/g, "&amp;")
@@ -349,58 +341,5 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
-/**
- * Converts a simple Markdown string into HTML.
- * Handles: ## headings, **bold**, * bullet lists, blank lines as paragraphs.
- */
-function renderMarkdown(md) {
-  if (!md) return "";
-  const lines = md.split("\n");
-  let html = "";
-  let inList = false;
-
-  for (let line of lines) {
-    // Heading level 2
-    if (line.startsWith("## ")) {
-      if (inList) { html += "</ul>"; inList = false; }
-      const text = line.slice(3).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<h2>${text}</h2>`;
-    }
-    // Heading level 3
-    else if (line.startsWith("### ")) {
-      if (inList) { html += "</ul>"; inList = false; }
-      const text = line.slice(4).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<h3>${text}</h3>`;
-    }
-    // Bullet list item
-    else if (line.startsWith("* ") || line.startsWith("- ")) {
-      if (!inList) { html += "<ul>"; inList = true; }
-      const text = line.slice(2).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<li>${text}</li>`;
-    }
-    // Bold standalone lines (like **Theme Name**)
-    else if (line.trim().startsWith("**") && line.trim().endsWith("**")) {
-      if (inList) { html += "</ul>"; inList = false; }
-      const text = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<p>${text}</p>`;
-    }
-    // Empty line — paragraph break
-    else if (line.trim() === "") {
-      if (inList) { html += "</ul>"; inList = false; }
-    }
-    // Normal paragraph
-    else {
-      if (inList) { html += "</ul>"; inList = false; }
-      const text = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<p>${text}</p>`;
-    }
-  }
-
-  if (inList) html += "</ul>";
-  return html;
-}
-
-// Auto-load status on page load
-document.addEventListener("DOMContentLoaded", () => {
-  // Nothing to auto-load on submit tab
-});
+// Click on recorder area = toggle recording
+document.getElementById("recorder-area").addEventListener("click", toggleRecording);
